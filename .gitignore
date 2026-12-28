@@ -1,0 +1,16 @@
+# 运行时产物与依赖（不进仓库）
+work/
+pylibs/
+__pycache__/
+*.pyc
+*.pyo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 首次安装脚本下载到 vendor 的大件（不进仓库，自己跑 setup 脚本下）
+vendor/ffmpeg/
+vendor/models/
+vendor/transcribe/models/sensevoice-onnx/
+vendor/transcribe/venv/
