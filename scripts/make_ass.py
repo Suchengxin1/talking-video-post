@@ -254,6 +254,8 @@ def main():
     ap.add_argument("--max-chars", type=int, default=20)
     ap.add_argument("--font-scale", type=float, default=1.0,
                     help="字号缩放；0.85=小一圈（描边/投影/行距等比缩）")
+    ap.add_argument("--per-line", action="store_true",
+                    help="逐行各自出现时间（第1行说到才出、第2行说到才出，一起到本页结束）；需配合 --script")
     a = ap.parse_args()
 
     cues = parse_srt(a.srt)
@@ -271,30 +273,52 @@ def main():
 
     if a.script:
         ev = read_script(a.script)
-        timed = align_times(ev, asr_text, ts, te)
-        events = []
-        for s, e, ei in timed:
-            parts, kws, plain = ev[ei]
-            # 用户写了 | 就照用户的断行，否则自动切
-            text = "|".join(parts) if len(parts) > 1 else parts[0]
-            events.append((s, e, text, kws))
+        if a.per_line:
+            # 逐行各自对时间：把每页的每一行展平成独立事件去对齐。
+            # 行 start = 这一行自己说到的时间；行 end = 本页最后一行说完的时间（同页几行一起收）。
+            flat = []
+            for parts, kws, plain in ev:
+                for ln in parts:
+                    flat.append(([ln], kws, ln))
+            timed = align_times(flat, asr_text, ts, te)
+            line_t = {ei: (s, e) for s, e, ei in timed}
+            events = []
+            idx = 0
+            for parts, kws, plain in ev:
+                n = len(parts)
+                eis = list(range(idx, idx + n))
+                idx += n
+                page_end = max(line_t[ei][1] for ei in eis)
+                for i, ei in enumerate(eis):
+                    events.append((line_t[ei][0], page_end, parts[i], kws, (i, n)))
+        else:
+            timed = align_times(ev, asr_text, ts, te)
+            events = []
+            for s, e, ei in timed:
+                parts, kws, plain = ev[ei]
+                # 用户写了 | 就照用户的断行，否则自动切
+                text = "|".join(parts) if len(parts) > 1 else parts[0]
+                events.append((s, e, text, kws))
     else:
         chunks = split_chunks(asr_text, a.max_chars)
         events = [(ts[min(s, len(ts) - 1)], te[min(max(e - 1, 0), len(te) - 1)], c, [])
                   for s, e, c in chunks]
 
     if a.dump:
-        for i, (s, e, text, kws) in enumerate(events, 1):
+        for i, ev in enumerate(events, 1):
+            s, e, text, kws = ev[:4]
             print(f"{i:02d} [{ass_time(s)} → {ass_time(e)}] {text}  {kws or ''}")
         return
 
     # 断句稿写了 | 就照写的断行；只有一行但超 12 字，build_ass 会自动切两行
     prepared = []
-    for s, e, text, kws in events:
+    for ev in events:
+        s, e, text, kws = ev[:4]
+        extra = ev[4:]
         if "|" in text:
-            prepared.append((s, e, "\x00".join(text.split("|")), kws))
+            prepared.append((s, e, "\x00".join(text.split("|")), kws) + extra)
         else:
-            prepared.append((s, e, text, kws))
+            prepared.append((s, e, text, kws) + extra)
 
     ass = build_ass(prepared, W, H, scale=a.font_scale)
     open(a.out, "w", encoding="utf-8").write(ass)
@@ -331,11 +355,18 @@ Style: Cap,{font},{fs},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,1
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = []
-    for start, end, text, kws in events:
-        parts = text.split("\x00") if "\x00" in text else split_lines(text)
-        parts = [p for p in parts if p]
-        n = len(parts)
-        for i, ln in enumerate(parts):
+    for ev in events:
+        start, end, text, kws = ev[:4]
+        slot = ev[4] if len(ev) > 4 else None      # (i, n)：逐行模式，这一行是第 i 行 / 本页共 n 行
+        if slot is None:
+            parts = text.split("\x00") if "\x00" in text else split_lines(text)
+            parts = [p for p in parts if p]
+            n = len(parts)
+            items = [(p, base_y - (n - 1 - i) * pitch) for i, p in enumerate(parts)]
+        else:
+            i, n = slot
+            items = [(text, base_y - (n - 1 - i) * pitch)]
+        for ln, y in items:
             ln_e = esc(ln)
             for w in kws:
                 if w and w in ln_e:
@@ -343,7 +374,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     break
             if len(ln) * 0.93 * fs > W * 0.97:
                 log(f"警告：这行太宽可能出画（{len(ln)} 字）：{ln}")
-            y = base_y - (n - 1 - i) * pitch
             lines.append(
                 f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Cap,,0,0,0,,"
                 f"{{\\an2\\pos({W // 2},{y})\\fax-0.14}}{ln_e}")

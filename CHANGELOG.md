@@ -1,5 +1,9 @@
 # 更新记录
 
+## v1.5（公开版）— 2026-12-29
+- `make_ass.py` 新增 `--per-line`：字幕逐行各自出现时间（第 1 行说到才出、第 2 行说到才出，同页一起收）；`captions_cover.py` 透传 `--per-line`
+- 实测：Day7（第 78 条）的 `clean.srt` + 断句稿 + `--font-scale 0.85 --per-line` 出的 ASS 与当时手写 `align2.py` 的产物逐字节一致（111 行）
+
 ## v1.4（公开版）— 2026-12-29
 - 《先读我》与 README 里的配套包地址改成 GitHub 仓库链接；README 加「配套的包（都在 GitHub）」一览表
 

@@ -89,6 +89,8 @@ def main():
     ap.add_argument("--cover-source", default="", help="封面抽帧来源（通常传未剪辑原片）；不传则用当前成片")
     ap.add_argument("--font-scale", type=float, default=1.0,
                     help="字幕字号缩放；0.85=小一圈（用户 2026-12-12 偏好）")
+    ap.add_argument("--per-line", action="store_true",
+                    help="字幕逐行出现（第1行说到才出、第2行说到才出，同页一起收）；不传=每页整页同时出现")
     ap.add_argument("--outdir", help="产物目录，默认和视频同目录")
     ap.add_argument("--transcribe", action="store_true", help="强制重跑转写")
     ap.add_argument("--no-burn", action="store_true", help="只出封面，不烧字幕")
@@ -127,6 +129,8 @@ def main():
     cmd = [sys.executable, os.path.join(HERE, "make_ass.py"), srt, "--out", ass, "--video", video]
     if a.font_scale != 1.0:
         cmd += ["--font-scale", str(a.font_scale)]
+    if getattr(a, "per_line", False):
+        cmd += ["--per-line"]
     seg = os.path.abspath(a.seg) if a.seg else ""
     if not seg:
         for name in (stem + "-断句稿.txt", stem + "_断句稿.txt", stem + ".断句.txt"):
