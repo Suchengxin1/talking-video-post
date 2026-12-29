@@ -53,6 +53,9 @@ git clone https://github.com/Suchengxin1/talking-video-post.git
 
 或者在仓库页点 **Code → Download ZIP**，解压出 `talking-video-post` 文件夹。
 
+不想用 git 也行，**最新版直链**永远指向 main 最新：`https://github.com/Suchengxin1/talking-video-post/archive/refs/heads/main.zip`
+（解压出来文件夹叫 `talking-video-post-main`，**改回 `talking-video-post`**）。
+
 然后在 `talking-video-post` 文件夹里：
 
 ```bat
